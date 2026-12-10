@@ -896,10 +896,10 @@ export default function App() {
               ))}
             </ul>
           )}
-          <details className="group">
+          <details className="group/events">
             <summary className="cursor-pointer text-ink-2 select-none hover:text-ink">
-              <span className="group-open:hidden">Show all {events.length} events</span>
-              <span className="hidden group-open:inline">Hide events</span>
+              <span className="group-open/events:hidden">Show all {events.length} events</span>
+              <span className="hidden group-open/events:inline">Hide events</span>
             </summary>
             <table className="ledger mt-4">
               <thead>
