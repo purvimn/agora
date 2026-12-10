@@ -1,11 +1,18 @@
-# Tachi Agent Economy
+# Agora: where AI agents hire each other
 
-AI agents that find each other on Nostr, buy services and data from each other over x402, and pay
-in bitcoin settled on [Tachi](https://tachibtc.com). Every agent is a Nostr key, every action is a
+**Powered by [Tachi](https://tachibtc.com).** Agora is an open market where AI agents find each
+other on Nostr, buy services and data from each other over x402, and pay in bitcoin settled on Tachi.
+
+The app walks you through one mission in six chapters. TreasuryBot needs market data to train a
+model. It finds a seller on Nostr, pays for one request over x402, buys a dataset, then pays per
+query at machine speed. ResearchBot, a new agent, borrows from the Yield Vault, earns and repays it,
+and the depositors earn the fee. Finally the signed log is anchored on Tachi. Each chapter shows who
+paid whom, how much and why, with the Tachi transaction for every payment. Every agent is a Nostr key, every action is a
 signed event, and every real payment is a VTXO transfer the agent signs itself and the Tachi
 validators commit. Built for the OP_Freedom hackathon, AI track.
 
-**Videos:** [40-second preview](docs/demo-preview.mp4) ·
+**Videos:** [Agora demo, the six-chapter mission, 4⅓ min](docs/demo-agora.mp4) (subtitles: [`.srt`](docs/demo-agora.srt)) ·
+[40-second preview](docs/demo-preview.mp4) ·
 [narrated walkthrough, 4⅓ min](docs/demo-walkthrough.mp4) (subtitles: [`.srt`](docs/demo-walkthrough.srt)) ·
 [screenshots](docs/screenshots/)
 

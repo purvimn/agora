@@ -23,7 +23,7 @@ interface VtxoTransfer {
 interface TachiProvider {
   isTachi: true;
   version: string;
-  connect(opts?: Record<string, unknown>): Promise<TachiAccount>;
+  connect(opts?: Record<string, unknown>): Promise<{ accepted: boolean; origin: string }>;
   getAccountInfo(): Promise<TachiAccount>;
   signMessage(p: { message: string }): Promise<{ signature: string; protocol: string }>;
   signVtxoTransfer(p: VtxoTransfer): Promise<unknown>;
@@ -94,7 +94,9 @@ export function TachiWalletProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       setProvider(p);
-      setAccount(await p.connect());
+      // v1.2 returns {accepted, origin} from connect; the account comes from getAccountInfo.
+      await p.connect();
+      setAccount(await p.getAccountInfo());
     } catch (e) {
       setError(err(e));
     } finally {
@@ -126,7 +128,7 @@ export function ConnectWalletButton() {
       <button
         onClick={w.disconnect}
         title={`Connected: ${w.account.address} — click to disconnect`}
-        className="rounded-[3px] border border-ok px-3 py-1 text-sm font-semibold text-ok hover:bg-paper-2"
+        className="rounded-lg border border-ok px-3 py-1 text-sm font-semibold text-ok hover:bg-paper-2"
       >
         {short(w.account.address)}
       </button>
@@ -136,7 +138,7 @@ export function ConnectWalletButton() {
     <button
       onClick={w.connect}
       disabled={w.busy}
-      className="rounded-[3px] bg-btc px-3 py-1 text-sm font-semibold text-ink transition-colors hover:bg-[#bc0000] disabled:cursor-not-allowed disabled:opacity-40"
+      className="rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-white transition-colors hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-40"
     >
       {w.busy ? "Connecting…" : "Connect Wallet"}
     </button>
@@ -174,7 +176,7 @@ export function TachiWalletPanel() {
   }
 
   return (
-    <div className="mb-14 border-y border-ink py-6">
+    <div className="card mb-10 px-6 py-6">
       <h2 className="text-lg font-semibold">Your TAURUS Vault wallet</h2>
       <div className="mt-3 grid gap-6 lg:grid-cols-12">
         <dl className="space-y-1 text-sm lg:col-span-5">
@@ -188,19 +190,19 @@ export function TachiWalletPanel() {
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="text-sm">
               <span className="block text-ink-2">To (Tachi address)</span>
-              <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="tb1p… / bcrt1p…" className="mt-1 w-72 rounded-[3px] border border-ink bg-paper px-2 py-1.5 font-mono text-xs" />
+              <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="tb1p… / bcrt1p…" className="mt-1 w-72 rounded-lg border border-ink bg-paper px-2 py-1.5 font-mono text-xs" />
             </label>
             <label className="text-sm">
               <span className="block text-ink-2">Sats</span>
-              <input value={sats} onChange={(e) => setSats(e.target.value.replace(/[^\d]/g, ""))} placeholder="1000" inputMode="numeric" className="mt-1 w-28 rounded-[3px] border border-ink bg-paper px-2 py-1.5 tabular-nums" />
+              <input value={sats} onChange={(e) => setSats(e.target.value.replace(/[^\d]/g, ""))} placeholder="1000" inputMode="numeric" className="mt-1 w-28 rounded-lg border border-ink bg-paper px-2 py-1.5 tabular-nums" />
             </label>
-            <button onClick={doSend} disabled={busy} className="rounded-[3px] bg-ink px-4 py-1.5 font-semibold text-paper disabled:opacity-40">
+            <button onClick={doSend} disabled={busy} className="rounded-lg bg-ink px-4 py-1.5 font-semibold text-paper disabled:opacity-40">
               {busy ? "Confirm in the extension…" : "Sign & send"}
             </button>
           </div>
           <p className="mt-2 text-xs text-ink-2">The extension pops up to confirm and sign; approve it there.</p>
           {result != null && (
-            <pre className="mt-3 max-w-full overflow-x-auto rounded-[3px] border border-rule bg-paper-2 p-3 text-xs text-ink">{typeof result === "string" ? result : JSON.stringify(result, null, 2)}</pre>
+            <pre className="mt-3 max-w-full overflow-x-auto rounded-lg border border-rule bg-paper-2 p-3 text-xs text-ink">{typeof result === "string" ? result : JSON.stringify(result, null, 2)}</pre>
           )}
           {sendErr && <p className="mt-3 border-l-4 border-red-600 pl-3 text-sm">{sendErr}</p>}
         </div>
@@ -214,13 +216,13 @@ export function WalletGate({ children }: { children: ReactNode }) {
   const w = useWallet();
   if (w.account) return <>{children}</>;
   return (
-    <div className="mb-14 border-y border-ink py-12 text-center">
+    <div className="card mb-10 px-6 py-12 text-center">
       <p className="kicker">Wallet required</p>
       <p className="mx-auto mt-3 max-w-[48ch] text-lg">Connect your TAURUS Vault wallet to run the agent economy.</p>
       <button
         onClick={w.connect}
         disabled={w.busy}
-        className="mt-5 rounded-[3px] bg-btc px-6 py-2.5 font-semibold text-ink transition-colors hover:bg-[#bc0000] disabled:cursor-not-allowed disabled:opacity-40"
+        className="mt-5 rounded-lg bg-accent px-6 py-2.5 font-semibold text-white transition-colors hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-40"
       >
         {w.busy ? "Connecting…" : "Connect Wallet"}
       </button>

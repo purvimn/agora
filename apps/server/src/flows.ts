@@ -122,6 +122,9 @@ export async function payOnChain(base: string, net: TachiNetwork, secretKeyHex: 
     replayRejected: replay.status === 402,
     theftRejected: theft.status === 402 && /signed by the payer/.test(theftError),
     sellerPubkey: seller.pubkey,
+    amountSats,
+    requirements: req,
+    payer: buyer.pubkey,
   };
 }
 
@@ -217,7 +220,7 @@ export async function buyDataset(base: string, net: TachiNetwork, secretKeyHex: 
   await publish(buyer, "payment_sent", { toPubkey: seller.pubkey, amountSats: payment.amountSats, txRef: payment.txRef });
   await publish(seller, "payment_received", { fromPubkey: buyer.pubkey, amountSats: payment.amountSats, txRef: payment.txRef });
 
-  return { txRef: payment.txRef, explorerUrl: `${net.explorerUrl}/tx/${payment.txRef}`, title: ds!.title, rows, hashVerified: true, quality };
+  return { txRef: payment.txRef, explorerUrl: `${net.explorerUrl}/tx/${payment.txRef}`, title: ds!.title, rows, hashVerified: true, quality, amountSats: payment.amountSats, requirements: payment.requirements, payer: buyer.pubkey };
 }
 
 /**
@@ -365,8 +368,10 @@ export async function vaultLoan(base: string, net: TachiNetwork, secretKeyHex: s
   if (!vault.configured) throw new Error("The vault has no key; create a treasury first");
   const borrow = 2_000;
   const balanceOf = async (pubkey: string) => (await (await fetch(`${base}/vault/balance/${pubkey}`)).json()).balanceSats as number;
+  let toppedUpSats = 0;
   if (vault.owedSats * vault.maxUtilization - vault.outstandingSats < borrow + 10 || (await balanceOf(treasury.pubkey)) < borrow + 10) {
     onStep("TreasuryBot deposits 5,000 sats into the vault so it can lend and vouch");
+    toppedUpSats = 5_000;
     const paid = await treasuryWallet.pay({ toPubkey: vault.vaultPubkey, amountSats: 5_000, resource: "vault-deposit" });
     await ok(await post("/vault/deposit", { txRef: paid.txRef, payer: treasury.pubkey }));
     vault = await summary();
@@ -413,6 +418,10 @@ export async function vaultLoan(base: string, net: TachiNetwork, secretKeyHex: s
     explorerUrl: `${net.explorerUrl}/tx/${repaid.txRef}`,
     borrowed: borrow,
     feeSats: loan.feeSats,
+    spendSats: spend.payment.amountSats,
+    saleSats: sale.payment.amountSats,
+    repaySats: loan.repaySats,
+    toppedUpSats,
     closed: closed.closed,
     sharePriceBefore: priceBefore,
     sharePriceAfter: after.sharePrice,

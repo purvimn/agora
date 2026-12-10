@@ -9,6 +9,7 @@ import path from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page, type CDPSession } from "playwright-core";
 import { tachiNetwork } from "@tachi-hack/agent-sdk";
 import type { KokoroTTS } from "kokoro-js";
+import { launchWithWallet, type Wallet } from "./taurus-wallet.js";
 
 /** Written form → how the narrator should say it (subtitles keep the written form). */
 const PRONOUNCE: [RegExp, string][] = [
@@ -52,16 +53,16 @@ export async function startServer(port: number): Promise<{ base: string; stop: (
 // Captions and title cards are drawn in the page, in the dashboard's own typeface.
 const OVERLAY_CSS = `
   #rec-cap{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:10001;width:max-content;max-width:1120px;
-    background:#15202b;color:#e4e9ee;font:600 25px/1.4 "Schibsted Grotesk",system-ui,sans-serif;text-align:center;
-    padding:14px 26px;border-radius:4px;letter-spacing:-.01em}
+    background:#17162a;color:#f4f0e8;font:600 25px/1.4 "Bricolage Grotesque",system-ui,sans-serif;text-align:center;
+    padding:14px 26px;border-radius:14px;letter-spacing:-.01em;box-shadow:0 12px 40px rgba(23,22,42,.35)}
   #rec-cap:empty{display:none}
-  #rec-cap b{color:#e8840f;font-weight:700}
-  #rec-card{position:fixed;inset:0;z-index:10000;background:#e4e9ee;color:#15202b;display:flex;flex-direction:column;
-    justify-content:center;padding:0 160px;font-family:"Schibsted Grotesk",system-ui,sans-serif;transition:opacity .5s}
+  #rec-cap b{color:#b9a8ff;font-weight:700}
+  #rec-card{position:fixed;inset:0;z-index:10000;background:#f4f0e8;color:#17162a;display:flex;flex-direction:column;
+    justify-content:center;padding:0 160px;font-family:"Bricolage Grotesque",system-ui,sans-serif;transition:opacity .5s}
   #rec-card h1{font-size:92px;line-height:1.02;font-weight:800;letter-spacing:-.03em;margin:0 0 28px;max-width:16ch}
-  #rec-card p{font-size:34px;line-height:1.35;color:#4b5a6a;margin:0;max-width:40ch}
-  #rec-card i{font-style:normal;display:inline-block;width:22px;height:22px;background:#e8840f;margin-right:16px;vertical-align:middle}
-  #rec-card code{font-family:"JetBrains Mono",monospace;font-size:30px;color:#15202b}`;
+  #rec-card p{font-size:34px;line-height:1.35;color:#5f5c74;margin:0;max-width:40ch}
+  #rec-card i{font-style:normal;display:inline-block;width:22px;height:22px;border-radius:50%;background:#5b3df5;margin-right:16px;vertical-align:middle}
+  #rec-card code{font-family:"IBM Plex Mono",monospace;font-size:30px;color:#17162a}`;
 
 interface Frame {
   file: string;
@@ -84,16 +85,23 @@ export class Recorder {
   /** Wall time skipped by cut() (page loads, narration generation). */
   private paused = 0;
   private now = () => Date.now() / 1000 - this.paused;
-  browser!: Browser;
+  browser?: Browser;
   ctx!: BrowserContext;
+  /** Set when TAURUS_EXT is: the TAURUS Vault extension is loaded with a wallet imported. */
+  wallet?: Wallet;
 
   private readonly engine = process.env.NARRATOR === "say" ? "say" : "kokoro";
   private readonly voice = process.env.NARRATOR_VOICE || (this.engine === "say" ? "Samantha" : "af_heart");
   private tts?: Promise<KokoroTTS>;
 
   async open(url: string): Promise<Page> {
-    this.browser = await chromium.launch({ channel: "chrome", headless: true });
-    this.ctx = await this.browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    if (process.env.TAURUS_EXT) {
+      this.wallet = await launchWithWallet(tachiNetwork().name);
+      this.ctx = this.wallet.ctx;
+    } else {
+      this.browser = await chromium.launch({ channel: "chrome", headless: true });
+      this.ctx = await this.browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    }
     const page = await this.ctx.newPage();
     await Recorder.load(page, () => page.goto(url));
     await this.prep(page);
@@ -113,7 +121,7 @@ export class Recorder {
   async prep(page: Page) {
     await page.addStyleTag({ content: OVERLAY_CSS });
     await page
-      .addStyleTag({ url: "https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" })
+      .addStyleTag({ url: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Bricolage+Grotesque:wght@400;600;700;800&display=swap" })
       .catch(() => {});
   }
 
@@ -217,7 +225,20 @@ export class Recorder {
   async close() {
     this.endedAt ||= this.now();
     await this.cdp?.send("Page.stopScreencast").catch(() => {});
-    await this.browser?.close();
+    await (this.browser ?? this.ctx)?.close();
+  }
+
+  /** Shows `png` (e.g. the extension popup) floating top-right, like Chrome's extension popup; null hides it. */
+  popup(page: Page, png: Buffer | null) {
+    return page.evaluate((src) => {
+      document.getElementById("rec-popup")?.remove();
+      if (!src) return;
+      const img = document.createElement("img");
+      img.id = "rec-popup";
+      img.src = src;
+      img.style.cssText = "position:fixed;top:12px;right:24px;width:420px;z-index:10002;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.55)";
+      document.body.appendChild(img);
+    }, png && `data:image/png;base64,${png.toString("base64")}`);
   }
 
   /**
