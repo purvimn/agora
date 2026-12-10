@@ -33,4 +33,4 @@ app.use(auditRouter);
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
 const port = Number(process.env.PORT ?? 4402);
-app.listen(port, () => console.log(`Tachi Agent Economy server listening on :${port}\nDashboard: http://localhost:${port}/`));
+app.listen(port, () => console.log(`Agora server listening on :${port}\nDashboard: http://localhost:${port}/`));

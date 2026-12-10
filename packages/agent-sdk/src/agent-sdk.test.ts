@@ -193,3 +193,26 @@ test("feeBpsFor: better reputation, cheaper credit (but never more of it)", () =
   assert.equal(feeBpsFor(100), 100);
   assert.equal(feeBpsFor(-5), 300);
 });
+
+test("TachiPaymentProvider never reuses a coin the daemon still lists after spending it", async () => {
+  const { TachiPaymentProvider } = await import("./payment/tachiProvider.js");
+  const wallet = new TachiPaymentProvider(new Uint8Array(32).fill(7), "http://unused");
+  const spentInputs: string[] = [];
+  // A lagging daemon: always lists both coins as unspent, even after they're spent.
+  const stale = [{ id: "aa".repeat(32), amount: 500, spent: false, locked: false }, { id: "bb".repeat(32), amount: 600, spent: false, locked: false }];
+  Object.assign(wallet, {
+    client: {
+      getAddressVtxos: async () => ({ vtxos: stale }),
+      broadcastTxSync: async (raw: string) => {
+        spentInputs.push(raw);
+        return { result: { code: 0, log: "" } };
+      },
+      getTransaction: async () => ({ state: "committed" }),
+    },
+  });
+  await wallet.pay({ toPubkey: "cc".repeat(32), amountSats: 50 });
+  await wallet.pay({ toPubkey: "cc".repeat(32), amountSats: 50 });
+  assert.equal(spentInputs.length, 2);
+  assert.ok(spentInputs[0].includes("aa".repeat(32)) && spentInputs[1].includes("bb".repeat(32)), "second payment must use the other coin");
+  await assert.rejects(wallet.pay({ toPubkey: "cc".repeat(32), amountSats: 50 }), /insufficient/);
+});

@@ -54,6 +54,9 @@ export class TachiPaymentProvider implements PaymentProvider {
   readonly pubkey: string;
   readonly client: TachiClient;
   private reserved = new Set<string>();
+  /** Coins this provider has spent. The daemon's VTXO list can lag a commit by a moment; without
+   *  this, a parallel payment could pick a just-spent coin and be rejected as a double spend. */
+  private spent = new Set<string>();
   private splitting: Promise<void> | null = null;
 
   constructor(
@@ -69,7 +72,7 @@ export class TachiPaymentProvider implements PaymentProvider {
 
   private async spendable(): Promise<Vtxo[]> {
     const { vtxos } = await this.client.getAddressVtxos(this.pubkey);
-    return vtxos.filter((v) => !v.locked && !v.spent && !this.reserved.has(v.id)).sort((a, b) => a.amount - b.amount);
+    return vtxos.filter((v) => !v.locked && !v.spent && !this.reserved.has(v.id) && !this.spent.has(v.id)).sort((a, b) => a.amount - b.amount);
   }
 
   async balanceSats(): Promise<number> {
@@ -100,6 +103,7 @@ export class TachiPaymentProvider implements PaymentProvider {
       this.secretKey,
     );
     const txRef = await broadcast(this.client, tx);
+    inputs.forEach((v) => this.spent.add(v.id)); // accepted: never offer these coins again
     await waitForCommit(this.client, txRef);
     return txRef;
   }
